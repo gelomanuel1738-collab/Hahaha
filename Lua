@@ -1,0 +1,1615 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualUser = game:GetService("VirtualUser")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local displayName = Player.DisplayName
+local antiAFKConnection
+local ChocolateEatEvent = ReplicatedStorage.RemotesEvent.ChocolateEatEvent
+
+local function getGreeting()
+    local hour = os.date("*t").hour
+    if hour >= 5 and hour < 12 then return "Good Morning"
+    elseif hour >= 12 and hour < 18 then return "Good Afternoon"
+    elseif hour >= 18 and hour < 24 then return "Good Evening"
+    else return "Good Night" end
+end
+
+local function formatNumber(n)
+    n = tonumber(n) or 0
+    if n >= 1e18 then return string.format("%.1fQi", n/1e18)
+    elseif n >= 1e15 then return string.format("%.1fQa", n/1e15)
+    elseif n >= 1e12 then return string.format("%.1fT", n/1e12)
+    elseif n >= 1e9  then return string.format("%.1fB", n/1e9)
+    elseif n >= 1e6  then return string.format("%.1fM", n/1e6)
+    elseif n >= 1e3  then return string.format("%.1fK", n/1e3)
+    else return tostring(math.floor(n)) end
+end
+
+local function AbbrevNumber(num)
+    num = tonumber(num) or 0
+    if num <= 0 then return "0" end
+    local abbrev = {"", "K", "M", "B", "T", "Qa", "Qi"}
+    local i = 1
+    while num >= 1000 and i < #abbrev do
+        num = num / 1000
+        i = i + 1
+    end
+    return string.format("%.2f%s", num, abbrev[i])
+end
+
+local function exactNumber(n)
+    n = math.floor(tonumber(n) or 0)
+    local str = tostring(n)
+    local result = ""
+    local offset = #str % 3
+    for i = 1, #str do
+        if i > 1 and (i - offset - 1) % 3 == 0 then
+            result = result .. ","
+        end
+        result = result .. str:sub(i, i)
+    end
+    return result
+end
+
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/GeloXOshiru/JeloKill.Image/refs/heads/main/Lua", true))()
+
+local window, windowFrame = library:AddWindow("PrimeJelo On Top", {
+    title_bar = {
+        Color3.fromRGB(140, 80, 255),
+        Color3.fromRGB(100, 50, 200),
+        Color3.fromRGB(70, 30, 150),
+    },
+    background = {
+        Color3.fromRGB(25, 20, 35),
+        Color3.fromRGB(18, 15, 25),
+        Color3.fromRGB(12, 10, 18),
+    },
+    background_transparency = 0.2,
+    main_color = Color3.fromRGB(0, 0, 0),
+    min_size = Vector2.new(430, 300),
+    can_resize = true,
+})
+
+task.spawn(function()
+    task.wait(1.5)
+    local titleLabel = nil
+    for _, area in pairs({game.CoreGui, Player:FindFirstChild("PlayerGui")}) do
+        if area then
+            for _, v in pairs(area:GetDescendants()) do
+                if v:IsA("TextLabel") and (string.find(v.Text,"PrimeJelo") or string.find(v.Text,"Muscle")) then
+                    if not v:FindFirstAncestorOfClass("ScrollingFrame") then
+                        titleLabel = v break
+                    end
+                end
+            end
+        end
+        if titleLabel then break end
+    end
+    if titleLabel then
+        titleLabel.RichText = false
+        titleLabel.Font = Enum.Font.RobotoMono
+        titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        titleLabel.TextStrokeTransparency = 1
+        local animSymbols = {"","","","","","","",""}
+        while true do
+            local t = tick()
+            local symbol = animSymbols[math.floor(t * 5) % #animSymbols + 1]
+            titleLabel.Text = string.format(
+                "%sPRIMEJELO•PRIVATE | %s - %s  %s",
+                symbol, getGreeting(), displayName, symbol
+            )
+            task.wait(0.01)
+        end
+    end
+end)
+
+local mainTab     = window:AddTab("Farm")
+local rebirthTab  = window:AddTab("Rebirth")
+local petsTab     = window:AddTab("Pet Shop")
+local miscTab     = window:AddTab("Misc")
+local tpTab       = window:AddTab("Teleport")
+local killTab     = window:AddTab("Killing")
+local spyTab      = window:AddTab("Spy Stats")
+local calcTab     = window:AddTab("Stats")
+local invTab      = window:AddTab("Inventory")
+local settingsTab = window:AddTab("Settings")
+local infoTab     = window:AddTab("Info")
+
+local remoterebirths     = ReplicatedStorage.RemotesEvent.RebirthEvent
+local strong             = Player:WaitForChild("leaderstats"):WaitForChild("Strong")
+local machineactive      = ReplicatedStorage.RemotesEvent.MachineActiveFunction
+local MachineActiveEvent = ReplicatedStorage.RemotesEvent.MachineActiveEvent
+local machineuse         = Player:WaitForChild("Machineuse")
+local bechmemp           = workspace:WaitForChild("MachinesFolder"):WaitForChild("Bench Press Muscle Emperor")
+local squatOcean         = workspace:WaitForChild("MachinesFolder"):WaitForChild("Squat Ocean")
+local spinfu             = ReplicatedStorage.RemotesEvent.SpinFunction
+local SellPetEvent       = ReplicatedStorage.RemotesEvent.SellPetEvent
+local ChestClaimEvent    = ReplicatedStorage.RemotesEvent.ChestClaimEvent
+local HidePetsEvent      = ReplicatedStorage.RemotesEvent.HidePetsEvent
+local PunchEvent         = ReplicatedStorage.RemotesEvent.PunchEvent
+local BodyMovement       = ReplicatedStorage.RemotesEvent.BodyMovement
+local SizeChanged        = ReplicatedStorage.RemotesEvent.SizeChanged
+local eggsFolder         = workspace:WaitForChild("EggsFolder")
+local chestsFolder       = workspace:WaitForChild("ChestsFolder")
+local rewardClaim        = ReplicatedStorage.RemotesEvent:WaitForChild("rewardClaim", 10)
+
+local isAuto            = false
+local isAutolift        = false
+local isAutoGlitch      = false
+local isapin            = false
+local isAutoHatch       = false
+local isAutoSell        = false
+local isAutoChest       = false
+local isAutoPunch       = false
+local isSticking        = false
+local isAutoKillAll     = false
+local isTinyCombo       = false
+local isAutoEat         = false
+local isEating          = false
+local isAutoRewards     = false
+local lastSpinTime      = 0
+local lastHatchTime     = 0
+local lastChestTime     = 0
+local lastEatTime       = 0
+local SPIN_COOLDOWN     = 0.1
+local HATCH_COOLDOWN    = 0.1
+local CHEST_COOLDOWN    = 1.0
+local EAT_COOLDOWN      = 0.5
+local savedLighting     = {}
+local selectedEggFolder = "Mythic"
+local selectedSellPets  = {}
+local selectedTarget    = nil
+local selectedSpyPlayer = nil
+local hands             = {"RightHand", "LeftHand"}
+local handIndex         = 1
+local whitelist         = {}
+local totalChocoEaten   = 0
+local chocoSessionStart = tick()
+
+local selectedPlayerToSpectate = nil
+local spectating               = false
+local currentTargetConnection  = nil
+local camera                   = workspace.CurrentCamera
+
+local CHESTS = {
+    {name="Big Chest",     pos=Vector3.new(2,5,132)},
+    {name="Chest",         pos=Vector3.new(13,6,-198)},
+    {name="Legend Chest",  pos=Vector3.new(-188,2,458)},
+    {name="Stone Chest",   pos=Vector3.new(-13,5,4490)},
+    {name="Frost Chest",   pos=Vector3.new(-3089,5,179)},
+    {name="Master Chest",  pos=Vector3.new(5839,3,73)},
+    {name="Emperor Chest", pos=Vector3.new(2787,8,197)},
+    {name="Ocean Chest",   pos=Vector3.new(-5792,8,49)},
+}
+
+local ISLANDS = {
+    {name="Main",               pos=Vector3.new(0,5,0)},
+    {name="Stone Realm",        pos=Vector3.new(68,13,4463)},
+    {name="Frost",              pos=Vector3.new(-2856,14,176)},
+    {name="The Muscle Emperor", pos=Vector3.new(2542,14,211)},
+    {name="Folder Island",      pos=Vector3.new(5428,12,215)},
+    {name="Ocean",              pos=Vector3.new(-5812,13,-93)},
+}
+
+local EGG_DATA = {
+    {label="Common  (1K)",    folder="Common",    pets={"Sprout","Whisker","Fangor","Fox","RageSpike"}},
+    {label="Rare  (3K)",      folder="Rare",      pets={"Bubbles","SparkPup","Hippopotamus","ShadowBun","FrostKit"}},
+    {label="Epic  (20K)",     folder="Epic",      pets={"Captain","Tiger","TigEye","Dino","NerthEye"}},
+    {label="Legendary (75K)", folder="Legendary", pets={"Dragon","Farmer","Military","Mighty Bull","Pyroclaw"}},
+    {label="Mythic  (500K)",  folder="Mythic",    pets={"Violet Fury","Leviathos","Abyss Titan","Ragehorn","Space Dragon","RedHorn"}},
+    {label="Masters (500M)",  folder="Masters",   pets={"Hedgehog","Bee","Panda","Kelpie"}},
+}
+
+local labelToFolder = {}
+for _, d in ipairs(EGG_DATA) do labelToFolder[d.label] = d.folder end
+
+local function getEggPrompt(folderName)
+    local ok, result = pcall(function()
+        return eggsFolder:WaitForChild(folderName,5):WaitForChild("EggsModel",5):WaitForChild("mesh_2",5):WaitForChild("VisiblePrompt",5)
+    end)
+    if ok and result then return result end
+end
+
+local function getPetsMenu()
+    local ok, result = pcall(function()
+        return Player.PlayerGui:WaitForChild("gamegui",5):WaitForChild("petsMenu",5):WaitForChild("pets_item",5)
+    end)
+    if ok then return result end
+end
+
+local function teleportToEgg(folderName)
+    pcall(function()
+        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+        local camMove = eggsFolder:FindFirstChild(folderName):FindFirstChild("EggsModel"):FindFirstChild("CameraMove")
+        if root and camMove then root.CFrame = camMove.CFrame + Vector3.new(0,0,5) end
+    end)
+end
+
+local function teleportTo(pos)
+    pcall(function()
+        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+        if root then root.CFrame = CFrame.new(pos + Vector3.new(0,5,0)) end
+    end)
+end
+
+local function setCharSize(size)
+    pcall(function() SizeChanged:FireServer(size) end)
+    pcall(function()
+        local char = Player.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.BodyDepthScale.Value  = size
+            hum.BodyHeightScale.Value = size
+            hum.BodyWidthScale.Value  = size
+            hum.HeadScale.Value       = size
+        end
+    end)
+end
+
+local function AutoEquipPunch()
+    local char = Player.Character
+    if not char then return end
+    local hum = char:FindFirstChild("Humanoid")
+    if not hum then return end
+    for _, obj in pairs(char:GetChildren()) do
+        if obj:IsA("Tool") then
+            local n = obj.Name:lower()
+            if n:find("punch") or n:find("glove") or n:find("fist")
+            or n:find("hand") or n:find("gauntlet") then return end
+        end
+    end
+    local bp = Player:FindFirstChild("Backpack")
+    if bp then
+        for _, tool in pairs(bp:GetChildren()) do
+            if tool:IsA("Tool") then
+                local n = tool.Name:lower()
+                if n:find("punch") or n:find("glove") or n:find("fist")
+                or n:find("hand") or n:find("gauntlet") then
+                    pcall(function() hum:EquipTool(tool) end) return
+                end
+            end
+        end
+        local ft = bp:FindFirstChildOfClass("Tool")
+        if ft then pcall(function() hum:EquipTool(ft) end) end
+    end
+end
+
+task.spawn(function() task.wait(2) AutoEquipPunch() end)
+Player.CharacterAdded:Connect(function(char)
+    task.wait(2)
+    AutoEquipPunch()
+    if isTinyCombo then task.wait(0.5) setCharSize(0.001) end
+end)
+
+local function getPunchCFrame(targetPlayer)
+    local result = nil
+    pcall(function()
+        local tc = targetPlayer.Character
+        if not tc then return end
+        local tRoot = tc:FindFirstChild("HumanoidRootPart")
+        if not tRoot then return end
+        local hrpSize = tRoot.Size
+        local offsetZ = hrpSize.X <= 0.5 and 0.2 or hrpSize.X >= 5 and 1.5 or 1.0
+        local minY, maxY = math.huge, -math.huge
+        for _, part in pairs(tc:GetDescendants()) do
+            if part:IsA("BasePart") and part.Transparency < 1 and part.Name ~= "lookTO" then
+                pcall(function()
+                    minY = math.min(minY, part.Position.Y - part.Size.Y/2)
+                    maxY = math.max(maxY, part.Position.Y + part.Size.Y/2)
+                end)
+            end
+        end
+        local centerY = (minY == math.huge) and tRoot.Position.Y or (maxY+minY)/2
+        local vel = tRoot.AssemblyLinearVelocity
+        local pp  = tRoot.Position + Vector3.new(vel.X*0.083, 0, vel.Z*0.083)
+        local lookTO = tc:FindFirstChild("lookTO")
+        if lookTO then
+            local dir = Vector3.new(
+                lookTO.Position.X-tRoot.Position.X, 0,
+                lookTO.Position.Z-tRoot.Position.Z
+            )
+            if dir.Magnitude > 0.01 then
+                dir = dir.Unit
+                result = CFrame.new(pp.X+dir.X*offsetZ, centerY, pp.Z+dir.Z*offsetZ)
+                    * CFrame.Angles(0, math.atan2(-dir.X,-dir.Z), 0)
+                return
+            end
+        end
+        result = CFrame.new(
+            pp.X+tRoot.CFrame.LookVector.X*-offsetZ,
+            centerY,
+            pp.Z+tRoot.CFrame.LookVector.Z*-offsetZ
+        ) * CFrame.Angles(0, math.atan2(-tRoot.CFrame.LookVector.X, tRoot.CFrame.LookVector.Z), 0)
+    end)
+    return result
+end
+
+local function updateSpectateTarget(player)
+    if currentTargetConnection then currentTargetConnection:Disconnect() end
+    if player and player.Character then
+        local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            camera.CameraSubject = humanoid
+            currentTargetConnection = player.CharacterAdded:Connect(function(newChar)
+                task.wait(0.2)
+                local newHum = newChar:FindFirstChildOfClass("Humanoid")
+                if newHum then camera.CameraSubject = newHum end
+            end)
+        end
+    end
+end
+
+local function claimAllRewards()
+    task.spawn(function()
+        pcall(function()
+            if not rewardClaim then return end
+            local rewardsFolder = Player:FindFirstChild("rewards")
+            if not rewardsFolder then return end
+            for _, rewardFolder in pairs(rewardsFolder:GetChildren()) do
+                pcall(function()
+                    if rewardFolder:IsA("Folder") then
+                        local claimed = rewardFolder:FindFirstChild("claimed")
+                            or rewardFolder:FindFirstChild("Claimed")
+                            or rewardFolder:FindFirstChild("isClaimed")
+                        if claimed and claimed.Value == true then return end
+                        rewardClaim:FireServer(rewardFolder.Name)
+                        task.wait(1.0)
+                    end
+                end)
+            end
+        end)
+    end)
+end
+
+local farmLabel = mainTab:AddLabel("FARMING TOOLS:")
+farmLabel.Font = Enum.Font.LuckiestGuy farmLabel.TextSize = 20
+
+mainTab:AddSwitch("Auto Strength", function(state) isAutolift = state end)
+mainTab:AddSwitch("Auto Glitch", function(state) isAutoGlitch = state end)
+mainTab:AddSwitch("Auto Spin Wheel", function(state) isapin = state end)
+mainTab:AddSwitch("Anti Afk", function(state)
+    if state then
+        if antiAFKConnection then antiAFKConnection:Disconnect() end
+        antiAFKConnection = Player.Idled:Connect(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    else
+        if antiAFKConnection then antiAFKConnection:Disconnect() antiAFKConnection = nil end
+    end
+end)
+mainTab:AddSwitch("Anti Lag", function(state)
+    if state then
+        pcall(function()
+            local L = game:GetService("Lighting")
+            savedLighting.GlobalShadows = L.GlobalShadows
+            savedLighting.Brightness    = L.Brightness
+            savedLighting.FogEnd        = L.FogEnd
+            savedLighting.Ambient       = L.Ambient
+            savedLighting.OutdoorAmbient= L.OutdoorAmbient
+            L.GlobalShadows = false L.Brightness = 0 L.FogEnd = 9e9
+            L.Ambient = Color3.fromRGB(0,0,0)
+            L.OutdoorAmbient = Color3.fromRGB(0,0,0)
+            for _, v in ipairs(L:GetChildren()) do
+                if v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("ColorCorrectionEffect")
+                or v:IsA("BloomEffect") or v:IsA("DepthOfFieldEffect") or v:IsA("Atmosphere") then
+                    v.Enabled = false
+                end
+            end
+        end)
+        pcall(function() settings().Rendering.QualityLevel = 1 end)
+    else
+        pcall(function()
+            local L = game:GetService("Lighting")
+            L.GlobalShadows  = savedLighting.GlobalShadows or true
+            L.Brightness     = savedLighting.Brightness or 2
+            L.FogEnd         = savedLighting.FogEnd or 100000
+            L.Ambient        = savedLighting.Ambient or Color3.fromRGB(70,70,70)
+            L.OutdoorAmbient = savedLighting.OutdoorAmbient or Color3.fromRGB(70,70,70)
+            for _, v in ipairs(L:GetChildren()) do
+                if v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("ColorCorrectionEffect")
+                or v:IsA("BloomEffect") or v:IsA("DepthOfFieldEffect") or v:IsA("Atmosphere") then
+                    v.Enabled = true
+                end
+            end
+        end)
+        pcall(function() settings().Rendering.QualityLevel = 10 end)
+    end
+end)
+
+local farmLabel2 = mainTab:AddLabel("OTHER:")
+farmLabel2.Font = Enum.Font.LuckiestGuy farmLabel2.TextSize = 20
+
+getgenv().blockRebirthEnabled = false
+
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+    local method = getnamecallmethod()
+    if getgenv().blockRebirthEnabled and (method == "FireServer" or method == "InvokeServer") then
+        if string.find(string.lower(self.Name), "rebirth") then
+            return nil
+        end
+    end
+    return oldNamecall(self, ...)
+end)
+
+mainTab:AddSwitch("Lock Position", function(Value)
+    if Value then
+        local currentPos = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame
+        getgenv().posLock = game:GetService("RunService").Heartbeat:Connect(function()
+            if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = currentPos
+            end
+        end)
+    else
+        if getgenv().posLock then
+            getgenv().posLock:Disconnect()
+            getgenv().posLock = nil
+        end
+    end
+end)
+
+local noclipConnection
+mainTab:AddSwitch("No Clip", function(Value)
+    if Value then
+        noclipConnection = game:GetService("RunService").Stepped:Connect(function()
+            local char = game.Players.LocalPlayer.Character
+            if char then
+                for _, v in pairs(char:GetDescendants()) do
+                    if v:IsA("BasePart") then v.CanCollide = false end
+                end
+            end
+        end)
+    else
+        if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            for _, v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") then v.CanCollide = true end
+            end
+        end
+    end
+end)
+
+local speedValue = 16
+local speedLabel = mainTab:AddLabel("Walk Speed: 16")
+speedLabel.Font = Enum.Font.Bodoni speedLabel.TextSize = 16
+
+mainTab:AddTextBox("Set Speed (default 16)", function(Value)
+    local num = tonumber(Value)
+    if num then
+        speedValue = num
+        speedLabel.Text = "Walk Speed: " .. num
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then hum.WalkSpeed = num end
+        end
+    end
+end, {clear = false})
+
+mainTab:AddSwitch("Set Speed", function(State)
+    local char = game.Players.LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed = State and speedValue or 16 end
+    end
+end)
+
+local jumpValue = 50
+local jumpLabel = mainTab:AddLabel("Jump Power: 50")
+jumpLabel.Font = Enum.Font.Bodoni jumpLabel.TextSize = 16
+
+mainTab:AddTextBox("Set Jump Power (default 50)", function(Value)
+    local num = tonumber(Value)
+    if num then
+        jumpValue = num
+        jumpLabel.Text = "Jump Power: " .. num
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then hum.JumpPower = num end
+        end
+    end
+end, {clear = false})
+
+mainTab:AddSwitch("Set Jump", function(State)
+    local char = game.Players.LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.JumpPower = State and jumpValue or 50 end
+    end
+end)
+
+local timeLabel = mainTab:AddLabel("CHANGE TIME")
+timeLabel.Font = Enum.Font.Bodoni timeLabel.TextSize = 18
+
+local timeOptions = {
+    "Dawn Mist","Sunrise Glow","Golden Hour","Soft Morning","Crystal Noon",
+    "Warm Afternoon","Late Afternoon Haze","Magic Hour","Sunset Blaze","Sunset Fade",
+    "Dusk Purple","Blue Hour","Twilight Dream","City Night","Starry Night",
+    "Deep Midnight","Moonlit Night","Pre Dawn Blue",
+}
+
+local timeSettings = {
+    ["Dawn Mist"]={time="04:45:00",brightness=0.4,ambient=Color3.fromRGB(110,130,190),outdoor=Color3.fromRGB(90,110,170),fogEnd=300,fogStart=0,fogColor=Color3.fromRGB(160,175,220),bloom={intensity=1.2,size=30,threshold=0.9},sunrays={intensity=0.2,spread=0.4},cc={saturation=-0.1,contrast=0.05,brightness=0.02}},
+    ["Sunrise Glow"]={time="06:10:00",brightness=1.3,ambient=Color3.fromRGB(255,210,160),outdoor=Color3.fromRGB(255,190,130),fogEnd=500,fogStart=50,fogColor=Color3.fromRGB(255,210,170),bloom={intensity=2.5,size=40,threshold=0.85},sunrays={intensity=1.0,spread=0.6},cc={saturation=0.3,contrast=0.12,brightness=0.05}},
+    ["Golden Hour"]={time="07:15:00",brightness=2.2,ambient=Color3.fromRGB(255,175,90),outdoor=Color3.fromRGB(255,155,70),fogEnd=450,fogStart=30,fogColor=Color3.fromRGB(255,185,110),bloom={intensity=3,size=56,threshold=0.8},sunrays={intensity=1.3,spread=0.7},cc={saturation=0.5,contrast=0.18,brightness=0.08}},
+    ["Soft Morning"]={time="09:00:00",brightness=2.3,ambient=Color3.fromRGB(210,220,240),outdoor=Color3.fromRGB(200,215,235),fogEnd=2500,fogStart=200,fogColor=Color3.fromRGB(215,225,245),bloom={intensity=0.8,size=24,threshold=0.92},sunrays={intensity=0.4,spread=0.5},cc={saturation=0.15,contrast=0.08,brightness=0.03}},
+    ["Crystal Noon"]={time="12:00:00",brightness=3,ambient=Color3.fromRGB(215,220,240),outdoor=Color3.fromRGB(205,215,235),fogEnd=4000,fogStart=500,fogColor=Color3.fromRGB(220,230,250),bloom={intensity=0.6,size=20,threshold=0.95},sunrays={intensity=0.15,spread=0.3},cc={saturation=0.1,contrast=0.2,brightness=0.0}},
+    ["Warm Afternoon"]={time="14:30:00",brightness=2.7,ambient=Color3.fromRGB(235,210,175),outdoor=Color3.fromRGB(225,200,165),fogEnd=3000,fogStart=300,fogColor=Color3.fromRGB(235,215,185),bloom={intensity=0.9,size=24,threshold=0.92},sunrays={intensity=0.3,spread=0.4},cc={saturation=0.2,contrast=0.12,brightness=0.02}},
+    ["Late Afternoon Haze"]={time="16:00:00",brightness=2.0,ambient=Color3.fromRGB(245,200,130),outdoor=Color3.fromRGB(240,185,115),fogEnd=800,fogStart=50,fogColor=Color3.fromRGB(245,205,145),bloom={intensity=1.8,size=36,threshold=0.85},sunrays={intensity=0.9,spread=0.6},cc={saturation=0.35,contrast=0.15,brightness=0.05}},
+    ["Magic Hour"]={time="17:00:00",brightness=1.9,ambient=Color3.fromRGB(255,165,95),outdoor=Color3.fromRGB(255,145,75),fogEnd=400,fogStart=20,fogColor=Color3.fromRGB(255,175,110),bloom={intensity=2.8,size=48,threshold=0.8},sunrays={intensity=1.4,spread=0.75},cc={saturation=0.55,contrast=0.2,brightness=0.08}},
+    ["Sunset Blaze"]={time="17:50:00",brightness=1.5,ambient=Color3.fromRGB(255,120,60),outdoor=Color3.fromRGB(255,100,40),fogEnd=350,fogStart=10,fogColor=Color3.fromRGB(255,130,70),bloom={intensity=3.5,size=56,threshold=0.75},sunrays={intensity=1.6,spread=0.85},cc={saturation=0.65,contrast=0.22,brightness=0.1}},
+    ["Sunset Fade"]={time="18:20:00",brightness=1.0,ambient=Color3.fromRGB(220,130,100),outdoor=Color3.fromRGB(200,110,80),fogEnd=500,fogStart=20,fogColor=Color3.fromRGB(220,140,110),bloom={intensity=2.5,size=44,threshold=0.82},sunrays={intensity=0.8,spread=0.6},cc={saturation=0.45,contrast=0.18,brightness=0.06}},
+    ["Dusk Purple"]={time="18:50:00",brightness=0.5,ambient=Color3.fromRGB(160,90,150),outdoor=Color3.fromRGB(140,70,130),fogEnd=600,fogStart=30,fogColor=Color3.fromRGB(170,100,160),bloom={intensity=1.8,size=36,threshold=0.85},sunrays={intensity=0.3,spread=0.4},cc={saturation=0.35,contrast=0.15,brightness=0.03}},
+    ["Blue Hour"]={time="19:10:00",brightness=0.3,ambient=Color3.fromRGB(55,75,175),outdoor=Color3.fromRGB(45,65,165),fogEnd=500,fogStart=20,fogColor=Color3.fromRGB(65,85,185),bloom={intensity=1.5,size=32,threshold=0.88},sunrays={intensity=0.05,spread=0.2},cc={saturation=0.25,contrast=0.12,brightness=0.02}},
+    ["Twilight Dream"]={time="19:50:00",brightness=0.18,ambient=Color3.fromRGB(65,50,120),outdoor=Color3.fromRGB(55,40,110),fogEnd=700,fogStart=50,fogColor=Color3.fromRGB(70,55,130),bloom={intensity=1.2,size=28,threshold=0.9},sunrays={intensity=0,spread=0},cc={saturation=0.15,contrast=0.1,brightness=0.01}},
+    ["City Night"]={time="21:00:00",brightness=0.08,ambient=Color3.fromRGB(35,40,80),outdoor=Color3.fromRGB(28,33,70),fogEnd=1000,fogStart=100,fogColor=Color3.fromRGB(25,30,60),bloom={intensity=2.0,size=40,threshold=0.7},sunrays={intensity=0,spread=0},cc={saturation=-0.1,contrast=0.08,brightness=0.0}},
+    ["Starry Night"]={time="22:00:00",brightness=0.06,ambient=Color3.fromRGB(20,25,55),outdoor=Color3.fromRGB(15,20,48),fogEnd=2000,fogStart=200,fogColor=Color3.fromRGB(12,16,40),bloom={intensity=1.5,size=36,threshold=0.65},sunrays={intensity=0,spread=0},cc={saturation=-0.2,contrast=0.06,brightness=-0.01}},
+    ["Deep Midnight"]={time="00:00:00",brightness=0.03,ambient=Color3.fromRGB(10,12,30),outdoor=Color3.fromRGB(8,10,25),fogEnd=2500,fogStart=300,fogColor=Color3.fromRGB(6,8,20),bloom={intensity=1.0,size=28,threshold=0.6},sunrays={intensity=0,spread=0},cc={saturation=-0.4,contrast=0.05,brightness=-0.02}},
+    ["Moonlit Night"]={time="01:00:00",brightness=0.07,ambient=Color3.fromRGB(70,80,130),outdoor=Color3.fromRGB(60,70,120),fogEnd=1500,fogStart=150,fogColor=Color3.fromRGB(55,65,110),bloom={intensity=1.8,size=40,threshold=0.75},sunrays={intensity=0,spread=0},cc={saturation=-0.15,contrast=0.08,brightness=0.01}},
+    ["Pre Dawn Blue"]={time="04:10:00",brightness=0.25,ambient=Color3.fromRGB(85,100,170),outdoor=Color3.fromRGB(75,90,160),fogEnd=800,fogStart=50,fogColor=Color3.fromRGB(95,110,180),bloom={intensity=0.9,size=24,threshold=0.92},sunrays={intensity=0.1,spread=0.3},cc={saturation=-0.05,contrast=0.06,brightness=0.01}},
+}
+
+local function applyTimeSettings(name)
+    local s = timeSettings[name]
+    if not s then return end
+    pcall(function()
+        local L = game:GetService("Lighting")
+        L.TimeOfDay=s.time L.Brightness=s.brightness L.Ambient=s.ambient
+        L.OutdoorAmbient=s.outdoor L.FogEnd=s.fogEnd L.FogStart=s.fogStart L.FogColor=s.fogColor
+        local bloom=L:FindFirstChildOfClass("BloomEffect")
+        if not bloom then bloom=Instance.new("BloomEffect") bloom.Parent=L end
+        bloom.Intensity=s.bloom.intensity bloom.Size=s.bloom.size bloom.Threshold=s.bloom.threshold
+        local sunrays=L:FindFirstChildOfClass("SunRaysEffect")
+        if not sunrays then sunrays=Instance.new("SunRaysEffect") sunrays.Parent=L end
+        sunrays.Intensity=s.sunrays.intensity sunrays.Spread=s.sunrays.spread
+        local cc=L:FindFirstChildOfClass("ColorCorrectionEffect")
+        if not cc then cc=Instance.new("ColorCorrectionEffect") cc.Parent=L end
+        cc.Saturation=s.cc.saturation cc.Contrast=s.cc.contrast cc.Brightness=s.cc.brightness
+        local atmo=L:FindFirstChildOfClass("Atmosphere")
+        if not atmo then atmo=Instance.new("Atmosphere") atmo.Parent=L end
+        if name=="Golden Hour" or name=="Magic Hour" or name=="Sunset Blaze" then
+            atmo.Density=0.4 atmo.Offset=0.25 atmo.Color=Color3.fromRGB(255,180,120)
+            atmo.Decay=Color3.fromRGB(200,120,80) atmo.Glare=0.3 atmo.Haze=2.5
+        elseif name=="Sunrise Glow" then
+            atmo.Density=0.35 atmo.Offset=0.2 atmo.Color=Color3.fromRGB(255,210,160)
+            atmo.Decay=Color3.fromRGB(220,160,100) atmo.Glare=0.25 atmo.Haze=2.0
+        elseif name=="Crystal Noon" or name=="Soft Morning" then
+            atmo.Density=0.15 atmo.Offset=0.1 atmo.Color=Color3.fromRGB(200,215,240)
+            atmo.Decay=Color3.fromRGB(160,180,210) atmo.Glare=0.1 atmo.Haze=1.0
+        elseif name=="Blue Hour" or name=="Twilight Dream" or name=="Dusk Purple" then
+            atmo.Density=0.5 atmo.Offset=0.3 atmo.Color=Color3.fromRGB(60,80,180)
+            atmo.Decay=Color3.fromRGB(100,60,130) atmo.Glare=0.05 atmo.Haze=3.0
+        elseif name=="Starry Night" or name=="Deep Midnight" or name=="Moonlit Night" then
+            atmo.Density=0.2 atmo.Offset=0.1 atmo.Color=Color3.fromRGB(10,15,40)
+            atmo.Decay=Color3.fromRGB(8,10,25) atmo.Glare=0 atmo.Haze=1.5
+        elseif name=="Dawn Mist" or name=="Pre Dawn Blue" then
+            atmo.Density=0.6 atmo.Offset=0.35 atmo.Color=Color3.fromRGB(120,140,200)
+            atmo.Decay=Color3.fromRGB(80,100,160) atmo.Glare=0.15 atmo.Haze=3.5
+        else
+            atmo.Density=0.3 atmo.Offset=0.15 atmo.Color=Color3.fromRGB(180,190,210)
+            atmo.Decay=Color3.fromRGB(140,150,170) atmo.Glare=0.1 atmo.Haze=1.8
+        end
+    end)
+end
+
+local timeDropdown = mainTab:AddDropdown("Select Time", function(selected)
+    applyTimeSettings(selected)
+end)
+for _, lbl in ipairs(timeOptions) do timeDropdown:Add(lbl) end
+
+local rebirthValObj = Player:FindFirstChild("leaderstats") and Player.leaderstats:FindFirstChild("Rebirths")
+
+rebirthTab:AddSwitch("Auto Rebirth", function(state)
+    isAuto = state
+    if isAuto then pcall(function() remoterebirths:FireServer() end) end
+end)
+
+rebirthTab:AddSwitch("Block Rebirth", function(Value)
+    getgenv().blockRebirthEnabled = Value
+end)
+
+local rebirthCountLabel = rebirthTab:AddLabel("Rebirths: 0 - 0")
+rebirthCountLabel.Font = Enum.Font.LuckiestGuy
+rebirthCountLabel.TextSize = 18
+
+local rebPerMinLabel  = rebirthTab:AddLabel("Min:    Calculating...")
+rebPerMinLabel.Font   = Enum.Font.Bodoni rebPerMinLabel.TextSize = 16
+
+local rebPerHourLabel = rebirthTab:AddLabel("Hour:   Calculating...")
+rebPerHourLabel.Font  = Enum.Font.Bodoni rebPerHourLabel.TextSize = 16
+
+local rebPerDayLabel  = rebirthTab:AddLabel("Day:    Calculating...")
+rebPerDayLabel.Font   = Enum.Font.Bodoni rebPerDayLabel.TextSize = 16
+
+local rebPerWeekLabel = rebirthTab:AddLabel("Week:   Calculating...")
+rebPerWeekLabel.Font  = Enum.Font.Bodoni rebPerWeekLabel.TextSize = 16
+
+local rebTrackStart  = tick()
+local rebTotalGained = 0
+local rebLastVal     = tonumber(rebirthValObj and rebirthValObj.Value) or 0
+
+rebirthTab:AddButton("Reset Tracker", function()
+    rebTrackStart  = tick()
+    rebTotalGained = 0
+    rebLastVal     = tonumber(rebirthValObj and rebirthValObj.Value) or 0
+    rebPerMinLabel.Text  = "Min:    Calculating..."
+    rebPerHourLabel.Text = "Hour:   Calculating..."
+    rebPerDayLabel.Text  = "Day:    Calculating..."
+    rebPerWeekLabel.Text = "Week:   Calculating..."
+end)
+
+task.spawn(function()
+    while task.wait(0.5) do
+        pcall(function()
+            local current = tonumber(rebirthValObj and rebirthValObj.Value) or 0
+            local diff = current - rebLastVal
+            if diff > 0 then rebTotalGained = rebTotalGained + diff end
+            rebLastVal = current
+
+            rebirthCountLabel.Text = "Rebirths: " .. exactNumber(current) .. " - " .. AbbrevNumber(current)
+
+            local elapsed = tick() - rebTrackStart
+            if elapsed >= 5 and rebTotalGained > 0 then
+                local perSec  = rebTotalGained / elapsed
+                rebPerMinLabel.Text  = "Min:    " .. exactNumber(math.floor(perSec * 60))   .. " (" .. AbbrevNumber(math.floor(perSec * 60))    .. ")"
+                rebPerHourLabel.Text = "Hour:   " .. exactNumber(math.floor(perSec * 3600))  .. " (" .. AbbrevNumber(math.floor(perSec * 3600))   .. ")"
+                rebPerDayLabel.Text  = "Day:    " .. exactNumber(math.floor(perSec * 86400)) .. " (" .. AbbrevNumber(math.floor(perSec * 86400))  .. ")"
+                rebPerWeekLabel.Text = "Week:   " .. exactNumber(math.floor(perSec * 604800)).. " (" .. AbbrevNumber(math.floor(perSec * 604800)) .. ")"
+            elseif elapsed < 5 then
+                rebPerMinLabel.Text  = "Min:    Calculating..."
+                rebPerHourLabel.Text = "Hour:   Calculating..."
+                rebPerDayLabel.Text  = "Day:    Calculating..."
+                rebPerWeekLabel.Text = "Week:   Calculating..."
+            end
+        end)
+    end
+end)
+
+local autoHatchLabel = petsTab:AddLabel("AUTO HATCH")
+autoHatchLabel.Font = Enum.Font.Bodoni autoHatchLabel.TextSize = 25
+local eggDropdown = petsTab:AddDropdown("Select Egg", function(selected)
+    local folder = labelToFolder[selected]
+    if folder then selectedEggFolder = folder teleportToEgg(folder) end
+end)
+for _, d in ipairs(EGG_DATA) do eggDropdown:Add(d.label) end
+petsTab:AddSwitch("Auto Hatch", function(state)
+    isAutoHatch = state
+    if state then teleportToEgg(selectedEggFolder) end
+end)
+local autoSellLabel = petsTab:AddLabel("AUTO SELL")
+autoSellLabel.Font = Enum.Font.Bodoni autoSellLabel.TextSize = 25
+local rarityGroups = {
+    {label="COMMON EGG",idx=1},{label="RARE EGG",idx=2},{label="EPIC EGG",idx=3},
+    {label="LEGENDARY EGG",idx=4},{label="MYTHIC EGG",idx=5},{label="MASTERS EGG",idx=6},
+}
+for _, grp in ipairs(rarityGroups) do
+    petsTab:AddLabel(grp.label)
+    for _, petName in ipairs(EGG_DATA[grp.idx].pets) do
+        local pn = petName
+        petsTab:AddSwitch("SELL "..pn, function(state) selectedSellPets[pn] = state or nil end)
+    end
+end
+petsTab:AddSwitch("Auto Sell", function(state) isAutoSell = state end)
+
+local autoClaimLabel = miscTab:AddLabel("AUTO CLAIM CHEST")
+autoClaimLabel.Font = Enum.Font.Bodoni autoClaimLabel.TextSize = 20
+miscTab:AddSwitch("Auto Claim All Chest", function(state) isAutoChest = state end)
+local autoRewardLabel = miscTab:AddLabel("AUTO CLAIM REWARDS")
+autoRewardLabel.Font = Enum.Font.Bodoni autoRewardLabel.TextSize = 20
+miscTab:AddSwitch("Auto Claim Rewards", function(state)
+    isAutoRewards = state
+    if state then claimAllRewards() end
+end)
+local hideshowLabel = miscTab:AddLabel("HIDE & SHOW PETS")
+hideshowLabel.Font = Enum.Font.Bodoni hideshowLabel.TextSize = 20
+miscTab:AddButton("Hide Pets", function() pcall(function() HidePetsEvent:FireServer(true) end) end)
+miscTab:AddButton("Show Pets", function() pcall(function() HidePetsEvent:FireServer(false) end) end)
+
+local tpIslandLabel = tpTab:AddLabel("TELEPORT ISLANDS")
+tpIslandLabel.Font = Enum.Font.Bodoni tpIslandLabel.TextSize = 20
+local islandFolder = tpTab:AddFolder("ISLANDS")
+for _, island in ipairs(ISLANDS) do
+    local pos = island.pos
+    islandFolder:AddButton(island.name, function() teleportTo(pos) end)
+end
+local tpChestLabel = tpTab:AddLabel("TELEPORT CHESTS")
+tpChestLabel.Font = Enum.Font.Bodoni tpChestLabel.TextSize = 20
+local chestFolder = tpTab:AddFolder("TELEPORT TO CHEST")
+for _, chest in ipairs(CHESTS) do
+    local pos = chest.pos
+    chestFolder:AddButton("📦 "..chest.name, function() teleportTo(pos) end)
+end
+
+killTab:AddButton("STOP TELEPORT", function() isSticking = false end)
+local autoPunchLabel = killTab:AddLabel("AUTO FAST PUNCH")
+autoPunchLabel.Font = Enum.Font.Bodoni autoPunchLabel.TextSize = 20
+killTab:AddSwitch("AUTO FAST PUNCH", function(state) isAutoPunch = state end)
+local autoKillLabel = killTab:AddLabel("AUTO KILL EVERYONE")
+autoKillLabel.Font = Enum.Font.Bodoni autoKillLabel.TextSize = 20
+killTab:AddSwitch("AUTO KILL EVERYONE", function(state) isAutoKillAll = state end)
+local tinyComboLabel = killTab:AddLabel("TINY SIZE COMBO")
+tinyComboLabel.Font = Enum.Font.Bodoni tinyComboLabel.TextSize = 20
+killTab:AddSwitch("Tiny Size Combo", function(state)
+    isTinyCombo = state
+    if state then
+        setCharSize(0.001)
+        isSticking  = true
+        isAutoPunch = true
+    else
+        setCharSize(1)
+        isSticking  = false
+        isAutoPunch = false
+    end
+end)
+local whitelistLabel = killTab:AddLabel("FRIEND WHITELIST")
+whitelistLabel.Font = Enum.Font.Bodoni whitelistLabel.TextSize = 20
+killTab:AddButton("Whitelist Friends", function()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player and Player:IsFriendsWith(plr.UserId) then
+            whitelist[plr.UserId] = plr.DisplayName
+        end
+    end
+    Players.PlayerAdded:Connect(function(plr)
+        if Player:IsFriendsWith(plr.UserId) then
+            whitelist[plr.UserId] = plr.DisplayName
+        end
+    end)
+end)
+killTab:AddButton("Remove Whitelist Friends", function()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player and Player:IsFriendsWith(plr.UserId) then
+            whitelist[plr.UserId] = nil
+        end
+    end
+end)
+killTab:AddButton("Clear All Whitelist", function() whitelist = {} end)
+
+local killSpyLabels = {}
+local function clearKillSpy()
+    for _, lbl in pairs(killSpyLabels) do pcall(function() lbl:Destroy() end) end
+    killSpyLabels = {}
+end
+local function showKillPlayerStats(plr)
+    clearKillSpy()
+    local function addStat(text)
+        local lbl = killTab:AddLabel(text)
+        table.insert(killSpyLabels, lbl)
+    end
+    local function getVal(name, folder)
+        local src = folder and plr:FindFirstChild(folder) or plr
+        local v = src and src:FindFirstChild(name)
+        return v and v.Value or nil
+    end
+    pcall(function()
+        addStat("── " .. plr.DisplayName .. " ──")
+        for _, s in ipairs({
+            {name="Strong",    icon="💪", folder="leaderstats"},
+            {name="Rebirths",  icon="♻️", folder="leaderstats"},
+            {name="Kills",     icon="💀", folder="leaderstats"},
+            {name="Endurance", icon="🛡️", folder=nil},
+            {name="Mobility",  icon="👟", folder=nil},
+        }) do
+            local val = getVal(s.name, s.folder)
+            if val ~= nil then addStat(s.icon.." "..s.name..": "..formatNumber(val)) end
+        end
+    end)
+end
+
+local selectPlayerLabel = killTab:AddLabel("SELECT PLAYER TO KILL")
+selectPlayerLabel.Font = Enum.Font.Bodoni selectPlayerLabel.TextSize = 20
+local playerDropdown = killTab:AddDropdown("Select Player", function(selected)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.DisplayName == selected and plr ~= Player then
+            selectedTarget = plr
+            isSticking = true
+            showKillPlayerStats(plr)
+            break
+        end
+    end
+end)
+task.spawn(function()
+    task.wait(2)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player then pcall(function() playerDropdown:Add(plr.DisplayName) end) end
+    end
+end)
+Players.PlayerAdded:Connect(function(plr)
+    task.wait(0.5)
+    pcall(function() playerDropdown:Add(plr.DisplayName) end)
+end)
+Players.PlayerRemoving:Connect(function(plr)
+    if selectedTarget == plr then selectedTarget = nil isSticking = false clearKillSpy() end
+    pcall(function() playerDropdown:Remove(plr.DisplayName) end)
+end)
+
+local spectateLabel = killTab:AddLabel("SPECTATE PLAYER")
+spectateLabel.Font = Enum.Font.Bodoni spectateLabel.TextSize = 20
+local specdropdown = killTab:AddDropdown("Choose Player", function(selected)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.DisplayName == selected then
+            selectedPlayerToSpectate = plr
+            if spectating then updateSpectateTarget(plr) end
+            break
+        end
+    end
+end)
+task.spawn(function()
+    task.wait(2)
+    for _, plr in ipairs(Players:GetPlayers()) do pcall(function() specdropdown:Add(plr.DisplayName) end) end
+end)
+Players.PlayerAdded:Connect(function(plr)
+    task.wait(0.5)
+    pcall(function() specdropdown:Add(plr.DisplayName) end)
+end)
+Players.PlayerRemoving:Connect(function(plr)
+    if selectedPlayerToSpectate == plr then selectedPlayerToSpectate = nil end
+    pcall(function() specdropdown:Remove(plr.DisplayName) end)
+end)
+killTab:AddSwitch("Spectate", function(bool)
+    spectating = bool
+    if spectating and selectedPlayerToSpectate then
+        updateSpectateTarget(selectedPlayerToSpectate)
+    else
+        if currentTargetConnection then currentTargetConnection:Disconnect() currentTargetConnection = nil end
+        if Player.Character then
+            local hum = Player.Character:FindFirstChildOfClass("Humanoid")
+            if hum then camera.CameraSubject = hum end
+        end
+    end
+end)
+
+local spyStatLabels  = {}
+local spyConnections = {}
+local function clearSpyStats()
+    for _, c in pairs(spyConnections) do c:Disconnect() end
+    spyConnections = {}
+    for _, lbl in pairs(spyStatLabels) do pcall(function() lbl:Remove() end) end
+    spyStatLabels = {}
+end
+local function showPlayerStats(plr)
+    clearSpyStats()
+    local function addStat(text)
+        local lbl = spyTab:AddLabel(text)
+        table.insert(spyStatLabels, lbl)
+        return lbl
+    end
+    local function getStatObj(name, folder)
+        local src = folder and plr:FindFirstChild(folder) or plr
+        return src and src:FindFirstChild(name)
+    end
+    pcall(function()
+        addStat("👤 "..plr.DisplayName.." (@"..plr.Name..")")
+        addStat("📱 Device: "..tostring(plr:FindFirstChild("Device") and plr.Device.Value or "Unknown"))
+        addStat("👑 Premium: "..tostring(plr:FindFirstChild("IsPremium") and plr.IsPremium.Value or false))
+        addStat("━━━━━━━━ STATS ━━━━━━━━")
+        for _, s in ipairs({
+            {name="Strong",            icon="💪", folder="leaderstats"},
+            {name="Endurance",         icon="🛡️", folder=nil},
+            {name="Mobility",          icon="👟", folder=nil},
+            {name="Rebirths",          icon="♻️", folder="leaderstats"},
+            {name="Kills",             icon="💀", folder="leaderstats"},
+            {name="Coins",             icon="🪙", folder=nil},
+            {name="Spins",             icon="🎰", folder=nil},
+            {name="MuscleEmperorReps", icon="🏋️", folder=nil},
+        }) do
+            local statObj = getStatObj(s.name, s.folder)
+            if statObj then
+                local lbl = addStat(s.icon.." "..s.name..": "..formatNumber(statObj.Value))
+                local conn = statObj.Changed:Connect(function(v)
+                    lbl.Text = s.icon.." "..s.name..": "..formatNumber(v)
+                end)
+                table.insert(spyConnections, conn)
+            end
+        end
+        local petsFolder = plr:FindFirstChild("PetsFolder")
+        if petsFolder then
+            local petCount = {}
+            for _, pet in ipairs(petsFolder:GetChildren()) do
+                petCount[pet.Name] = (petCount[pet.Name] or 0) + 1
+            end
+            local total = 0
+            for _, c in pairs(petCount) do total = total + c end
+            if total > 0 then
+                addStat("━━━━━━━━ PETS ("..total..") ━━━━━━━━")
+                for name, count in pairs(petCount) do
+                    addStat("🐾 "..name..(count > 1 and " x"..count or ""))
+                end
+            end
+        end
+    end)
+end
+local spyDropdown = spyTab:AddDropdown("SELECT PLAYER", function(selected)
+    task.spawn(function()
+        task.wait(0.1)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr.DisplayName == selected then
+                selectedSpyPlayer = plr
+                showPlayerStats(plr)
+                break
+            end
+        end
+    end)
+end)
+task.spawn(function()
+    task.wait(2)
+    for _, plr in ipairs(Players:GetPlayers()) do pcall(function() spyDropdown:Add(plr.DisplayName) end) end
+end)
+Players.PlayerAdded:Connect(function(plr)
+    task.wait(0.5)
+    pcall(function() spyDropdown:Add(plr.DisplayName) end)
+end)
+Players.PlayerRemoving:Connect(function(plr)
+    if selectedSpyPlayer == plr then
+        clearSpyStats()
+        local lbl = spyTab:AddLabel("⚠️ "..plr.DisplayName.." left!")
+        table.insert(spyStatLabels, lbl)
+        selectedSpyPlayer = nil
+    end
+    pcall(function() spyDropdown:Remove(plr.DisplayName) end)
+end)
+
+local endurValObj = nil
+for _, child in pairs(Player:GetChildren()) do
+    if child.Name == "Endurance" then endurValObj = child break end
+    local e = child:FindFirstChild("Endurance")
+    if e then endurValObj = e break end
+end
+local statsStartTime  = tick()
+local initialStrength = tonumber(strong.Value) or 0
+local initialRebirths = rebirthValObj and (tonumber(rebirthValObj.Value) or 0) or 0
+local initialEndur    = endurValObj   and (tonumber(endurValObj.Value)   or 0) or 0
+local totalStrGained  = 0
+local totalRebGained  = 0
+local totalEndGained  = 0
+local lastStr = initialStrength
+local lastReb = initialRebirths
+local lastEnd = initialEndur
+
+calcTab:AddLabel("━━━━━━━━━━━━━━━━━━━━━━━━━")
+local calcHeader = calcTab:AddLabel("CALCULATOR STATS")
+calcHeader.Font = Enum.Font.LuckiestGuy calcHeader.TextSize = 20
+local stopwatchLabel = calcTab:AddLabel("⏳ Session Time: 0d 0h 0m 0s")
+calcTab:AddLabel("") calcTab:AddLabel("") calcTab:AddLabel("")
+local projStrLabel   = calcTab:AddLabel("💪 Strength: -")
+projStrLabel.Font   = Enum.Font.Bodoni projStrLabel.TextSize   = 20
+local projRebLabel   = calcTab:AddLabel("♻️ Rebirths: -")
+projRebLabel.Font   = Enum.Font.Bodoni projRebLabel.TextSize   = 20
+local projEndLabel   = calcTab:AddLabel("🛡️ Endurance: -")
+projEndLabel.Font   = Enum.Font.Bodoni projEndLabel.TextSize   = 20
+local strengthLabel  = calcTab:AddLabel("💪 Strength: -")
+strengthLabel.Font  = Enum.Font.Bodoni strengthLabel.TextSize  = 20
+local rebirthsLabel  = calcTab:AddLabel("♻️ Rebirths: -")
+rebirthsLabel.Font  = Enum.Font.Bodoni rebirthsLabel.TextSize  = 20
+local enduranceLabel = calcTab:AddLabel("🛡️ Endurance: -")
+enduranceLabel.Font = Enum.Font.Bodoni enduranceLabel.TextSize = 20
+calcTab:AddButton("Reset Session", function()
+    statsStartTime  = tick()
+    initialStrength = tonumber(strong.Value) or 0
+    initialRebirths = rebirthValObj and (tonumber(rebirthValObj.Value) or 0) or 0
+    initialEndur    = endurValObj   and (tonumber(endurValObj.Value)   or 0) or 0
+    totalStrGained  = 0 totalRebGained = 0 totalEndGained = 0
+    lastStr = initialStrength lastReb = initialRebirths lastEnd = initialEndur
+    stopwatchLabel.Text = "⏳ Session Time: 0d 0h 0m 0s"
+    projStrLabel.Text = "💪 Strength: -" projRebLabel.Text = "♻️ Rebirths: -" projEndLabel.Text = "🛡️ Endurance: -"
+    strengthLabel.Text = "💪 Strength: -" rebirthsLabel.Text = "♻️ Rebirths: -" enduranceLabel.Text = "🛡️ Endurance: -"
+end)
+task.spawn(function()
+    local lastProjected = 0
+    while task.wait(0.2) do
+        local elapsed = tick() - statsStartTime
+        if elapsed >= 1 then
+            local days  = math.floor(elapsed/86400)
+            local hours = math.floor((elapsed%86400)/3600)
+            local mins  = math.floor((elapsed%3600)/60)
+            local secs  = math.floor(elapsed%60)
+            stopwatchLabel.Text = string.format("⏳ Session Time: %dd %dh %dm %ds", days, hours, mins, secs)
+            local cStr = tonumber(strong.Value) or 0
+            local cReb = rebirthValObj and (tonumber(rebirthValObj.Value) or 0) or 0
+            local cEnd = endurValObj   and (tonumber(endurValObj.Value)   or 0) or 0
+            local dS = cStr-lastStr local dR = cReb-lastReb local dE = cEnd-lastEnd
+            if dS > 0 then totalStrGained = totalStrGained + dS end
+            if dR > 0 then totalRebGained = totalRebGained + dR end
+            if dE > 0 then totalEndGained = totalEndGained + dE end
+            lastStr = cStr lastReb = cReb lastEnd = cEnd
+            strengthLabel.Text  = "💪 Strength:  "..AbbrevNumber(cStr).." | +"..AbbrevNumber(totalStrGained)
+            rebirthsLabel.Text  = "♻️ Rebirths:  "..AbbrevNumber(cReb).." | +"..AbbrevNumber(totalRebGained)
+            enduranceLabel.Text = "🛡️ Endurance: "..AbbrevNumber(cEnd).." | +"..AbbrevNumber(totalEndGained)
+            if tick()-lastProjected >= 3 and elapsed >= 5 then
+                lastProjected = tick()
+                local sSec = totalStrGained/elapsed
+                local rSec = totalRebGained/elapsed
+                local eSec = totalEndGained/elapsed
+                local h,d = 3600, 86400
+                projStrLabel.Text   = "💪 Strength:  "..AbbrevNumber(math.floor(sSec*h)).."/h | "..AbbrevNumber(math.floor(sSec*d)).."/d"
+                projRebLabel.Text   = "♻️ Rebirths:  "..AbbrevNumber(math.floor(rSec*h)).."/h | "..AbbrevNumber(math.floor(rSec*d)).."/d"
+                projEndLabel.Text   = "🛡️ Endurance: "..AbbrevNumber(math.floor(eSec*h)).."/h | "..AbbrevNumber(math.floor(eSec*d)).."/d"
+            end
+        end
+    end
+end)
+
+local invHeader = invTab:AddLabel("AUTO EAT CHOCOLATE")
+invHeader.Font = Enum.Font.LuckiestGuy invHeader.TextSize = 20
+local chocoCountLabel = invTab:AddLabel("Chocolates: 0")
+chocoCountLabel.Font = Enum.Font.Bodoni chocoCountLabel.TextSize = 18
+invTab:AddSwitch("Auto Eat Chocolate", function(state) isAutoEat = state end)
+
+local myLabel = infoTab:AddLabel("Muscle Masters")
+myLabel.Font = Enum.Font.LuckiestGuy myLabel.TextSize = 25
+myLabel.TextXAlignment = Enum.TextXAlignment.Center myLabel.Size = UDim2.new(1,0,0,25)
+local myLabelGrad = Instance.new("UIGradient")
+myLabelGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(50,0,0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255,0,0))
+})
+myLabelGrad.Rotation = 0 myLabelGrad.Parent = myLabel
+
+local devLabel = infoTab:AddLabel("K13 On Top")
+devLabel.Font = Enum.Font.LuckiestGuy devLabel.TextSize = 20
+devLabel.TextXAlignment = Enum.TextXAlignment.Center devLabel.Size = UDim2.new(1,0,0,25)
+local devLabelGrad = Instance.new("UIGradient")
+devLabelGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255,0,0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(50,0,0))
+})
+devLabelGrad.Rotation = 0 devLabelGrad.Parent = devLabel
+
+local madeByLabel = infoTab:AddLabel("                    THIS SCRIPT MADE BY JELO WITH ❤")
+madeByLabel.Font = Enum.Font.Bodoni madeByLabel.TextSize = 15
+madeByLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+local devLabel2 = infoTab:AddLabel("Developer: Prime Jelo")
+devLabel2.Font = Enum.Font.PermanentMarker devLabel2.TextSize = 18
+local devLabel3 = infoTab:AddLabel("Dont forget to follow me on tiktok!")
+devLabel3.Font = Enum.Font.PermanentMarker devLabel3.TextSize = 18
+devLabel3.TextColor3 = Color3.fromRGB(255,255,255)
+
+local settingsHeader = settingsTab:AddLabel("SET UP UI SETTINGS YOU WANT")
+settingsHeader.Font = Enum.Font.LuckiestGuy settingsHeader.TextSize = 20
+local transHeader = settingsTab:AddLabel("BACKGROUND TRANSPARENCY")
+transHeader.Font = Enum.Font.Bodoni transHeader.TextSize = 18
+local transOptions = {"0.0 (Solid)","0.1 (Default)","0.2","0.3","0.5 (Half)","0.8","0.95 (Clear)"}
+local transValues  = {0.0,0.1,0.2,0.3,0.5,0.8,0.95}
+local transDropdown = settingsTab:AddDropdown("Transparency", function(selected)
+    for i, lbl in ipairs(transOptions) do
+        if lbl == selected then
+            pcall(function()
+                windowFrame.ImageTransparency = transValues[i]
+                local bar = windowFrame:FindFirstChild("Bar")
+                if bar then bar.BackgroundTransparency = transValues[i] end
+                local tabSel = windowFrame:FindFirstChild("TabSelection")
+                if tabSel then tabSel.ImageTransparency = math.min(0.4+transValues[i],0.95) end
+                for _, v in pairs(windowFrame:GetDescendants()) do
+                    pcall(function()
+                        if v:IsA("ImageLabel") and v.Name=="TextButton_Roundify_4px" then
+                            if v.Parent and v.Parent.Name~="TabButton" then v.ImageTransparency=transValues[i] end
+                        end
+                        if v:IsA("ImageButton") and v.Name=="Box" then v.ImageTransparency=transValues[i] end
+                    end)
+                end
+            end)
+            break
+        end
+    end
+end)
+for _, lbl in ipairs(transOptions) do transDropdown:Add(lbl) end
+
+local colorHeader = settingsTab:AddLabel("MAIN COLOR THEME")
+colorHeader.Font = Enum.Font.Bodoni colorHeader.TextSize = 18
+local colorOptions = {
+    {name="Purple (Default)", colors={Color3.fromRGB(10,0,40),Color3.fromRGB(60,0,120),Color3.fromRGB(120,0,180),Color3.fromRGB(180,0,255),Color3.fromRGB(255,50,180)}},
+    {name="Red",              colors={Color3.fromRGB(40,0,0),Color3.fromRGB(120,0,0),Color3.fromRGB(200,0,0),Color3.fromRGB(255,50,50),Color3.fromRGB(255,100,100)}},
+    {name="Blue",             colors={Color3.fromRGB(0,0,40),Color3.fromRGB(0,20,120),Color3.fromRGB(0,60,200),Color3.fromRGB(0,100,255),Color3.fromRGB(50,150,255)}},
+    {name="Green",            colors={Color3.fromRGB(0,20,0),Color3.fromRGB(0,60,0),Color3.fromRGB(0,120,40),Color3.fromRGB(0,200,80),Color3.fromRGB(50,255,120)}},
+    {name="Orange",           colors={Color3.fromRGB(40,10,0),Color3.fromRGB(120,40,0),Color3.fromRGB(200,80,0),Color3.fromRGB(255,120,0),Color3.fromRGB(255,180,50)}},
+    {name="Pink",             colors={Color3.fromRGB(40,0,20),Color3.fromRGB(120,0,60),Color3.fromRGB(200,0,100),Color3.fromRGB(255,50,150),Color3.fromRGB(255,100,200)}},
+    {name="Gold",             colors={Color3.fromRGB(30,20,0),Color3.fromRGB(100,70,0),Color3.fromRGB(180,130,0),Color3.fromRGB(220,180,0),Color3.fromRGB(255,215,0)}},
+    {name="Cyan",             colors={Color3.fromRGB(0,20,30),Color3.fromRGB(0,80,100),Color3.fromRGB(0,150,180),Color3.fromRGB(0,210,240),Color3.fromRGB(50,240,255)}},
+}
+local function applyGradient(element, colorList)
+    local grad = element:FindFirstChildOfClass("UIGradient")
+    if not grad then grad = Instance.new("UIGradient") grad.Parent = element end
+    grad.Rotation = 45
+    if #colorList >= 3 then
+        grad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0,colorList[1]),
+            ColorSequenceKeypoint.new(0.5,colorList[3]),
+            ColorSequenceKeypoint.new(1,colorList[5] or colorList[#colorList])
+        })
+    elseif #colorList == 2 then
+        grad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0,colorList[1]),ColorSequenceKeypoint.new(1,colorList[2])})
+    else
+        grad.Color = ColorSequence.new(colorList[1])
+    end
+    if element:IsA("ImageLabel") or element:IsA("ImageButton") then
+        element.ImageColor3 = Color3.new(1,1,1)
+    else
+        element.BackgroundColor3 = Color3.new(1,1,1)
+    end
+end
+local colorDropdown = settingsTab:AddDropdown("Main Color", function(selected)
+    for _, opt in ipairs(colorOptions) do
+        if opt.name == selected then
+            pcall(function()
+                for _, v in pairs(windowFrame:GetDescendants()) do
+                    pcall(function()
+                        if v:IsA("Frame") and v.Name=="Bar" then applyGradient(v,opt.colors) end
+                        if v:IsA("ImageLabel") and v.Name=="Window" then
+                            applyGradient(v,{opt.colors[1],opt.colors[3],opt.colors[5] or opt.colors[#opt.colors]})
+                        end
+                        if v:IsA("ImageLabel") and v.Name=="TabSelection" then applyGradient(v,opt.colors) end
+                        if v:IsA("ImageLabel") and v.Name=="TextButton_Roundify_4px" then
+                            if v.Parent and v.Parent.Name~="TabButton" then
+                                applyGradient(v,{opt.colors[1],opt.colors[3]})
+                            end
+                        end
+                        if v:IsA("ImageButton") and v.Name=="Box" then
+                            applyGradient(v,{opt.colors[1],opt.colors[2]})
+                        end
+                    end)
+                end
+            end)
+            break
+        end
+    end
+end)
+for _, opt in ipairs(colorOptions) do colorDropdown:Add(opt.name) end
+
+local wmHeader = settingsTab:AddLabel("WATERMARK")
+wmHeader.Font = Enum.Font.Bodoni wmHeader.TextSize = 18
+local watermark = nil
+settingsTab:AddSwitch("Show Watermark", function(state)
+    if state then
+        if watermark then return end
+        pcall(function()
+            local gui = Instance.new("ScreenGui")
+            gui.Name="K13Watermark" gui.ResetOnSpawn=false gui.DisplayOrder=999 gui.Parent=Player.PlayerGui
+            local frame = Instance.new("Frame")
+            frame.Size=UDim2.new(0,220,0,28) frame.Position=UDim2.new(0,8,0,8)
+            frame.BackgroundColor3=Color3.fromRGB(10,0,20) frame.BackgroundTransparency=0.3
+            frame.BorderSizePixel=0 frame.Parent=gui
+            Instance.new("UICorner",frame).CornerRadius=UDim.new(0,6)
+            local stroke=Instance.new("UIStroke") stroke.Color=Color3.fromRGB(180,0,255) stroke.Thickness=1.2 stroke.Parent=frame
+            local label=Instance.new("TextLabel")
+            label.Size=UDim2.new(1,0,1,0) label.BackgroundTransparency=1
+            label.Text="🔮 K13 | Muscle Masters" label.Font=Enum.Font.PermanentMarker
+            label.TextSize=13 label.TextColor3=Color3.fromRGB(200,100,255) label.Parent=frame
+            watermark=gui
+            task.spawn(function()
+                local hue=0
+                while watermark and watermark.Parent do
+                    hue=(hue+0.004)%1
+                    pcall(function() label.TextColor3=Color3.fromHSV(hue,1,1) stroke.Color=Color3.fromHSV(hue,1,1) end)
+                    task.wait(0.05)
+                end
+            end)
+        end)
+    else
+        if watermark then pcall(function() watermark:Destroy() end) watermark=nil end
+    end
+end)
+
+local resetHeader = settingsTab:AddLabel("RESET")
+resetHeader.Font = Enum.Font.Bodoni resetHeader.TextSize = 18
+settingsTab:AddButton("Reset All Settings", function()
+    pcall(function()
+        windowFrame.ImageTransparency=0.1
+        local bar=windowFrame:FindFirstChild("Bar")
+        if bar then bar.BackgroundTransparency=0 end
+        local tabSel=windowFrame:FindFirstChild("TabSelection")
+        if tabSel then tabSel.ImageTransparency=0.4 end
+        for _,v in pairs(windowFrame:GetDescendants()) do
+            pcall(function()
+                if v:IsA("ImageLabel") and v.Name=="TextButton_Roundify_4px" then
+                    if v.Parent and v.Parent.Name~="TabButton" then v.ImageTransparency=0 end
+                end
+                if v:IsA("ImageButton") and v.Name=="Box" then v.ImageTransparency=0.1 end
+            end)
+        end
+        for _,v in pairs(windowFrame:GetDescendants()) do
+            pcall(function()
+                if v:IsA("Frame") and v.Name=="Bar" then
+                    applyGradient(v,{Color3.fromRGB(10,0,40),Color3.fromRGB(60,0,120),Color3.fromRGB(120,0,180),Color3.fromRGB(180,0,255),Color3.fromRGB(255,50,180)})
+                end
+                if v:IsA("ImageLabel") and v.Name=="TextButton_Roundify_4px" then
+                    if v.Parent and v.Parent.Name~="TabButton" then
+                        applyGradient(v,{Color3.fromRGB(10,0,40),Color3.fromRGB(120,0,180)})
+                    end
+                end
+                if v:IsA("ImageButton") and v.Name=="Box" then
+                    applyGradient(v,{Color3.fromRGB(10,0,40),Color3.fromRGB(60,0,120)})
+                end
+            end)
+        end
+        if watermark then watermark:Destroy() watermark=nil end
+    end)
+end)
+
+local rainbowHeader = settingsTab:AddLabel("RAINBOW MODE")
+rainbowHeader.Font = Enum.Font.LuckiestGuy rainbowHeader.TextSize = 20
+local isRainbow = false
+local rainbowSpeed = 0.003
+settingsTab:AddSwitch("Rainbow Gui", function(state)
+    isRainbow = state
+    if state then
+        task.spawn(function()
+            local hue=0 local pulseT=0
+            while isRainbow do
+                hue=(hue+rainbowSpeed)%1 pulseT=pulseT+0.04
+                local c1=Color3.fromHSV(hue,1,1)
+                local c2=Color3.fromHSV((hue+0.16)%1,1,1)
+                local c3=Color3.fromHSV((hue+0.33)%1,1,1)
+                local c4=Color3.fromHSV((hue+0.50)%1,1,1)
+                local c5=Color3.fromHSV((hue+0.66)%1,1,1)
+                local c6=Color3.fromHSV((hue+0.83)%1,1,1)
+                local pulse=0.75+math.abs(math.sin(pulseT))*0.25
+                local d1=Color3.fromHSV(hue,1,0.15*pulse)
+                local d2=Color3.fromHSV((hue+0.33)%1,1,0.25*pulse)
+                local d3=Color3.fromHSV((hue+0.66)%1,1,0.35*pulse)
+                local m1=Color3.fromHSV(hue,1,0.35*pulse)
+                local m2=Color3.fromHSV((hue+0.25)%1,1,0.5*pulse)
+                local m3=Color3.fromHSV((hue+0.5)%1,1,0.6*pulse)
+                pcall(function()
+                    for _,v in pairs(windowFrame:GetDescendants()) do
+                        pcall(function()
+                            if v:IsA("Frame") and v.Name=="Bar" then
+                                local grad=v:FindFirstChildOfClass("UIGradient")
+                                if not grad then grad=Instance.new("UIGradient") grad.Parent=v end
+                                grad.Rotation=(pulseT*20)%360
+                                grad.Color=ColorSequence.new({
+                                    ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(0.2,c2),
+                                    ColorSequenceKeypoint.new(0.4,c3),ColorSequenceKeypoint.new(0.6,c4),
+                                    ColorSequenceKeypoint.new(0.8,c5),ColorSequenceKeypoint.new(1,c6),
+                                })
+                                v.BackgroundColor3=Color3.new(1,1,1)
+                            end
+                            if v:IsA("ImageLabel") and v.Name=="TabSelection" then
+                                local grad=v:FindFirstChildOfClass("UIGradient")
+                                if not grad then grad=Instance.new("UIGradient") grad.Parent=v end
+                                grad.Rotation=(pulseT*15)%360
+                                grad.Color=ColorSequence.new({
+                                    ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(0.2,c2),
+                                    ColorSequenceKeypoint.new(0.4,c3),ColorSequenceKeypoint.new(0.6,c4),
+                                    ColorSequenceKeypoint.new(0.8,c5),ColorSequenceKeypoint.new(1,c6),
+                                })
+                                v.ImageColor3=Color3.new(1,1,1)
+                            end
+                            if v:IsA("ImageLabel") and v.Name=="Window" then
+                                local grad=v:FindFirstChildOfClass("UIGradient")
+                                if not grad then grad=Instance.new("UIGradient") grad.Parent=v end
+                                grad.Rotation=(pulseT*10)%360
+                                grad.Color=ColorSequence.new({
+                                    ColorSequenceKeypoint.new(0,d1),ColorSequenceKeypoint.new(0.5,d2),
+                                    ColorSequenceKeypoint.new(1,d3),
+                                })
+                                v.ImageColor3=Color3.new(1,1,1)
+                            end
+                            if v:IsA("ImageLabel") and v.Name=="TextButton_Roundify_4px" then
+                                if v.Parent and v.Parent.Name~="TabButton" then
+                                    local grad=v:FindFirstChildOfClass("UIGradient")
+                                    if not grad then grad=Instance.new("UIGradient") grad.Parent=v end
+                                    grad.Rotation=45
+                                    grad.Color=ColorSequence.new({
+                                        ColorSequenceKeypoint.new(0,m1),ColorSequenceKeypoint.new(0.5,m2),
+                                        ColorSequenceKeypoint.new(1,m3),
+                                    })
+                                    v.ImageColor3=Color3.new(1,1,1)
+                                end
+                            end
+                            if v:IsA("ImageButton") and v.Name=="Box" then
+                                local grad=v:FindFirstChildOfClass("UIGradient")
+                                if not grad then grad=Instance.new("UIGradient") grad.Parent=v end
+                                grad.Rotation=45
+                                grad.Color=ColorSequence.new({
+                                    ColorSequenceKeypoint.new(0,d1),ColorSequenceKeypoint.new(0.5,d2),
+                                    ColorSequenceKeypoint.new(1,d3),
+                                })
+                                v.ImageColor3=Color3.new(1,1,1)
+                            end
+                        end)
+                    end
+                end)
+                task.wait(0.03)
+            end
+        end)
+    end
+end)
+local speedHeader2 = settingsTab:AddLabel("Rainbow Speed")
+speedHeader2.Font = Enum.Font.Bodoni speedHeader2.TextSize = 16
+local speedOptions = {"Slow","Normal","Fast","Very Fast","Ultra Fast"}
+local speedValues  = {0.001,0.003,0.006,0.012,0.025}
+local speedDropdown = settingsTab:AddDropdown("Rainbow Speed", function(selected)
+    for i, lbl in ipairs(speedOptions) do if lbl==selected then rainbowSpeed=speedValues[i] break end end
+end)
+for _, lbl in ipairs(speedOptions) do speedDropdown:Add(lbl) end
+local sizeHeader = settingsTab:AddLabel("WINDOW SIZE")
+sizeHeader.Font = Enum.Font.Bodoni sizeHeader.TextSize = 18
+local sizeOptions = {"Small (400x280)","Medium (500x380)","Large (600x480)","Extra Large (700x550)"}
+local sizeValues  = {Vector2.new(400,280),Vector2.new(500,380),Vector2.new(600,480),Vector2.new(700,550)}
+local sizeDropdown = settingsTab:AddDropdown("Window Size", function(selected)
+    for i, lbl in ipairs(sizeOptions) do
+        if lbl==selected then
+            pcall(function() windowFrame.Size=UDim2.new(0,sizeValues[i].X,0,sizeValues[i].Y) end)
+            break
+        end
+    end
+end)
+for _, lbl in ipairs(sizeOptions) do sizeDropdown:Add(lbl) end
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        pcall(function()
+            local count = 0
+            local chocoFolder = Player:FindFirstChild("ChocolatesFolder")
+            if chocoFolder then
+                for _, v in pairs(chocoFolder:GetChildren()) do
+                    if v:IsA("Tool") then count = count + 1 end
+                end
+            end
+            local bp = Player:FindFirstChild("Backpack")
+            if bp then
+                for _, v in pairs(bp:GetChildren()) do
+                    if v:IsA("Tool") and string.lower(v.Name):find("chocolate") then count = count + 1 end
+                end
+            end
+            chocoCountLabel.Text = "Chocolates: " .. formatNumber(count)
+        end)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.008)
+        if selectedTarget and not isAutoKillAll then
+            local myRoot = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+            if myRoot then
+                local tc = selectedTarget.Character
+                local tRoot = tc and tc:FindFirstChild("HumanoidRootPart")
+                if tRoot then
+                    if isSticking then
+                        local cf = getPunchCFrame(selectedTarget)
+                        if cf then myRoot.CFrame = cf end
+                    end
+                    if isAutoPunch then
+                        AutoEquipPunch()
+                        pcall(function() BodyMovement:FireServer(-0.9848077297210693) end)
+                        handIndex = (handIndex%#hands)+1
+                        pcall(function() PunchEvent:FireServer(tc, hands[handIndex]) end)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.008)
+        if isAutoKillAll then
+            local myRoot = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+            if myRoot then
+                local targets = {}
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= Player and not whitelist[plr.UserId] then
+                        local tc = plr.Character
+                        if tc then
+                            local hum = tc:FindFirstChild("Humanoid")
+                            local tRoot = tc:FindFirstChild("HumanoidRootPart")
+                            if hum and hum.Health > 0 and tRoot then table.insert(targets, plr) end
+                        end
+                    end
+                end
+                if #targets == 0 then task.wait(0.5)
+                else
+                    for _, plr in ipairs(targets) do
+                        if not isAutoKillAll then break end
+                        if whitelist[plr.UserId] then continue end
+                        local tc = plr.Character
+                        if tc then
+                            local hum = tc:FindFirstChild("Humanoid")
+                            local tRoot = tc:FindFirstChild("HumanoidRootPart")
+                            if hum and tRoot then
+                                while isAutoKillAll and hum and hum.Health > 0 and tRoot and tRoot.Parent do
+                                    task.wait(0.008)
+                                    if whitelist[plr.UserId] then break end
+                                    local myR = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+                                    if not myR then break end
+                                    local cf = getPunchCFrame(plr)
+                                    if cf then myR.CFrame = cf end
+                                    AutoEquipPunch()
+                                    pcall(function() BodyMovement:FireServer(-0.9848077297210693) end)
+                                    handIndex = (handIndex%#hands)+1
+                                    pcall(function() PunchEvent:FireServer(tc, hands[handIndex]) end)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.008)
+        if isTinyCombo and selectedTarget then
+            local myRoot = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+            if myRoot then
+                local tc = selectedTarget.Character
+                local tRoot = tc and tc:FindFirstChild("HumanoidRootPart")
+                if tRoot then
+                    myRoot.CFrame = CFrame.new(tRoot.Position)
+                    AutoEquipPunch()
+                    pcall(function() BodyMovement:FireServer(-0.9848077297210693) end)
+                    handIndex = (handIndex%#hands)+1
+                    pcall(function() PunchEvent:FireServer(tc, hands[handIndex]) end)
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if isapin then
+            local now = tick()
+            if now-lastSpinTime >= SPIN_COOLDOWN then
+                lastSpinTime = now
+                pcall(function() spinfu:InvokeServer() end)
+            end
+        end
+        if isAutolift then
+            if machineuse.Value == nil then
+                task.wait(1)
+                pcall(function() machineactive:InvokeServer(bechmemp, true) end)
+            else
+                pcall(function() MachineActiveEvent:FireServer() end)
+            end
+        end
+        if isAutoGlitch then
+            if machineuse.Value == nil then
+                task.wait(1)
+                pcall(function() machineactive:InvokeServer(squatOcean, true) end)
+            else
+                pcall(function() MachineActiveEvent:FireServer() end)
+            end
+        end
+        if isAutoHatch then
+            local now = tick()
+            if now-lastHatchTime >= HATCH_COOLDOWN then
+                lastHatchTime = now
+                pcall(function()
+                    local prompt = getEggPrompt(selectedEggFolder)
+                    if prompt then fireproximityprompt(prompt) end
+                end)
+            end
+        end
+        if isAutoSell then
+            local petsItem = getPetsMenu()
+            if petsItem then
+                for _, petFolder in ipairs(petsItem:GetChildren()) do
+                    local petName = petFolder.Name
+                    if selectedSellPets[petName] then
+                        local statFolder = petFolder:FindFirstChild("PetStatFolder")
+                        local sellVal = statFolder and statFolder:FindFirstChild("SellEnable")
+                        if not sellVal or sellVal.Value == true then
+                            pcall(function() SellPetEvent:FireServer(petFolder) end)
+                            task.wait(0.2)
+                        end
+                    end
+                end
+            end
+        end
+        if isAutoChest then
+            local now = tick()
+            if now-lastChestTime >= CHEST_COOLDOWN then
+                lastChestTime = now
+                for _, chest in ipairs(chestsFolder:GetChildren()) do
+                    pcall(function()
+                        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+                        if root and chest:IsA("BasePart") then
+                            root.CFrame = CFrame.new(chest.Position+Vector3.new(0,5,0))
+                            task.wait(0.3)
+                            ChestClaimEvent:FireServer(chest)
+                        end
+                    end)
+                    task.wait(0.3)
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(10)
+        if isAutoRewards then claimAllRewards() end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if isAutoEat and not isEating then
+            local now = tick()
+            if now-lastEatTime >= EAT_COOLDOWN then
+                lastEatTime = now
+                task.spawn(function()
+                    isEating = true
+                    pcall(function()
+                        local char = Player.Character
+                        if not char then isEating = false return end
+                        local hum = char:FindFirstChildOfClass("Humanoid")
+                        if not hum then isEating = false return end
+                        local bp = Player:FindFirstChild("Backpack")
+                        if not bp then isEating = false return end
+                        local choco = nil
+                        for _, tool in pairs(bp:GetChildren()) do
+                            if string.lower(tool.Name):find("chocolate") then choco = tool break end
+                        end
+                        if not choco then
+                            local chocoFolder = Player:FindFirstChild("ChocolatesFolder")
+                            if not chocoFolder then isEating = false return end
+                            local c = chocoFolder:FindFirstChildOfClass("Tool")
+                            if not c then isEating = false return end
+                            c.Parent = bp
+                            task.wait(0.2)
+                            choco = bp:FindFirstChild(c.Name)
+                        end
+                        if not choco then isEating = false return end
+                        hum:EquipTool(choco)
+                        task.wait(0.1)
+                        local equipped = char:FindFirstChild(choco.Name)
+                        if equipped then
+                            equipped:Activate()
+                            pcall(function() ChocolateEatEvent:FireServer(equipped) end)
+                            task.wait(0.1)
+                            totalChocoEaten = totalChocoEaten + 1
+                        end
+                    end)
+                    isEating = false
+                end)
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    task.wait(3)
+    local imgui = game.CoreGui:FindFirstChild("imgui")
+    if not imgui then return end
+    while true do
+        task.wait(0.1)
+        pcall(function()
+            for _, v in ipairs(imgui:GetDescendants()) do
+                if v:IsA("TextButton") then
+                    local txt = v.Text or ""
+                    if string.find(txt,"📦") or string.find(txt,"HIDE") or string.find(txt,"SHOW")
+                    or string.find(txt,"ISLANDS") or string.find(txt,"TELEPORT TO CHEST")
+                    or string.find(txt,"Main") or string.find(txt,"Stone Realm")
+                    or string.find(txt,"Frost") or string.find(txt,"Muscle Emperor")
+                    or string.find(txt,"Folder Island") or string.find(txt,"Ocean")
+                    or string.find(txt,"Big Chest") or string.find(txt,"Legend Chest")
+                    or string.find(txt,"Stone Chest") or string.find(txt,"Frost Chest")
+                    or string.find(txt,"Master Chest") or string.find(txt,"Emperor Chest")
+                    or string.find(txt,"Ocean Chest") then
+                        v.TextColor3 = Color3.fromRGB(255,255,255)
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+strong.Changed:Connect(function()
+    if isAuto then pcall(function() remoterebirths:FireServer() end) end
+end)
